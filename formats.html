@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>지원 파일 형식 · XML Peek</title>
+    <link rel="icon" type="image/png" href="./xml-peek.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="./index.html" aria-label="XML Peek 홈">
+        <img src="./xml-peek.png" width="32" height="32" alt="" />
+        <span>XML Peek</span>
+      </a>
+    </header>
+    <main class="format-guide">
+      <h1>지원 파일 형식</h1>
+      <p>XML Peek은 파일 구조에 맞춰 번역할 내용을 표시합니다. 파일은 브라우저 안에서 처리되며, 번역은 별도 사본으로 다운로드합니다.</p>
+
+      <section>
+        <h2>일반 XML <code>.xml</code></h2>
+        <p>요소 본문과 <code>title</code>, <code>tooltip</code>, <code>alt</code> 같은 속성을 자동으로 선택합니다. 파일마다 구조가 다르므로 <strong>번역 대상</strong> 체크박스에서 선택을 조정할 수 있어요. 입력한 번역은 사본의 해당 요소나 속성에 반영됩니다.</p>
+        <p><a href="./sample.xml" download>일반 XML 샘플 다운로드</a></p>
+      </section>
+
+      <section>
+        <h2>Android 문자열 리소스 <code>.xml</code></h2>
+        <p>일반 문자열과 배열 항목을 편집할 수 있고, <code>&lt;plurals&gt;</code>는 <code>one</code>, <code>other</code>처럼 파일에 있는 <code>quantity</code>마다 한 행으로 표시됩니다.</p>
+        <p><code>@string/…</code> 참조와 <code>translatable="false"</code> 리소스는 자동 선택에서 제외됩니다. <code>%1$s</code> 같은 서식 인자의 누락이나 타입 변경은 경고로 표시합니다. 언어별 복수형 항목을 자동으로 추가하지는 않습니다.</p>
+        <p><a href="./sample-android.xml" download>Android XML 샘플 다운로드</a></p>
+      </section>
+
+      <section>
+        <h2>.NET 리소스 <code>.resx</code></h2>
+        <p><code>&lt;data&gt;</code> 아래 문자열 <code>&lt;value&gt;</code>를 리소스 이름과 함께 표시합니다. 헤더, 메모, 숫자 및 바이너리 리소스는 편집 표에서 제외되며 사본에 유지됩니다. <code>{0}</code>, <code>{1}</code> 같은 서식 인자에는 누락 경고가 표시되며, 번호를 유지한 채 순서를 바꿀 수 있습니다.</p>
+        <p><a href="./sample.resx" download>RESX 샘플 다운로드</a></p>
+      </section>
+
+      <section>
+        <h2>다국어 XML <code>.xml</code></h2>
+        <p>같은 부모 아래에서 이름이 같은 요소를 <code>lang</code> 또는 <code>xml:lang</code> 속성으로 구분합니다. Source와 Target 언어를 선택하면 두 언어가 모두 있는 항목이 한 행으로 연결되고, 다운로드에는 선택한 Target 언어의 수정만 반영됩니다.</p>
+        <p>파일에 없는 언어 칸은 자동으로 추가하지 않습니다. 같은 그룹에 언어 코드가 중복되면 해당 그룹은 연결하지 않습니다.</p>
+        <p><a href="./sample-multilingual.xml" download>다국어 XML 샘플 다운로드</a></p>
+      </section>
+
+      <section>
+        <h2>DITA 문서 <code>.dita</code> · <code>.xml</code></h2>
+        <p>제목, 요약, 문단 등을 추출합니다. 인라인 태그와 <code>translate="no"</code>로 표시된 내용은 보존하며, 외부 DTD를 불러오지 않고 원래 <code>DOCTYPE</code> 선언을 다운로드 사본에 복원합니다.</p>
+        <p>내부 DTD 선언이나 외부 엔티티 해석이 필요한 파일, 맵과 연결 문서의 일괄 편집은 지원하지 않습니다.</p>
+        <p><a href="./sample.dita" download>DITA 샘플 다운로드</a> · <a href="./sample-doctype.dita" download>DOCTYPE 포함 DITA 샘플 다운로드</a></p>
+      </section>
+    </main>
+    <footer><a href="https://github.com/soogwon/xml-peek" target="_blank" rel="noopener">© 2026 XML Peek</a></footer>
+  </body>
+</html>
