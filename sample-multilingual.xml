@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<messages>
+  <entry id="welcome">
+    <string lang="en">Welcome, <b>{name}</b>!</string>
+    <string lang="ko"><b>{name}</b>님, 환영합니다!</string>
+    <string lang="fr">Bienvenue, <b>{name}</b> !</string>
+  </entry>
+  <entry id="settings">
+    <string lang="en">Open settings</string>
+    <string lang="ko"/>
+    <string lang="fr">Ouvrir les paramètres</string>
+  </entry>
+  <entry id="save">
+    <string lang="en">Save changes</string>
+    <string lang="fr">Enregistrer les modifications</string>
+  </entry>
+</messages>

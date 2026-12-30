@@ -14,7 +14,17 @@
         <img src="./xml-peek.png" width="32" height="32" alt="" />
         <span>XML Peek</span>
       </a>
-      <a class="header-note" href="./sample.xml" download>샘플 다운로드</a>
+      <details class="sample-menu">
+        <summary class="header-note">샘플 다운로드</summary>
+        <ul>
+          <li><a href="./sample.xml" download>일반 XML</a></li>
+          <li><a href="./sample-android.xml" download>Android XML</a></li>
+          <li><a href="./sample.resx" download>RESX</a></li>
+          <li><a href="./sample-multilingual.xml" download>다국어 XML</a></li>
+          <li><a href="./sample.dita" download>DITA</a></li>
+          <li><a href="./sample-doctype.dita" download>DITA · DOCTYPE 포함</a></li>
+        </ul>
+      </details>
     </header>
     <main>
       <section class="hero" id="upload">
@@ -22,13 +32,13 @@
         <h1>XML 번역을<br /><em>한눈에.</em></h1>
         <p class="hero-copy">파일은 서버에 업로드되지 않으며, 브라우저 안에서만 처리됩니다.</p>
         <label class="drop-zone" id="drop-zone" for="file">
-          <input id="file" type="file" accept=".xml,application/xml,text/xml" />
+          <input id="file" type="file" accept=".xml,.resx,.dita,application/xml,text/xml" />
           <span class="upload-icon" aria-hidden="true">
             <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4h14v-4" /></svg>
           </span>
-          <strong>XML 파일을 놓아주세요</strong>
+          <strong>XML, RESX 또는 DITA 파일을 놓아주세요</strong>
           <span>또는 클릭하여 파일 선택</span>
-          <small>.xml</small>
+          <small>.xml, .resx, .dita</small>
         </label>
         <p id="status" role="status"></p>
       </section>
@@ -37,12 +47,19 @@
           <h2 id="filename"></h2>
           <button id="open-another" type="button">다른 파일 열기</button>
         </div>
-        <fieldset class="panel">
+        <fieldset class="panel" id="rule-panel">
           <legend>번역 대상</legend>
+          <p>파일을 열면 번역 가능성이 높은 항목을 자동으로 선택합니다. 체크박스로 선택을 바꿀 수 있습니다.</p>
           <p>상위 요소의 본문을 선택하면 그 안의 텍스트와 태그를 한 행에서 편집합니다. 속성은 개별 행으로 표시합니다.</p>
           <div id="rules"></div>
         </fieldset>
-        <p>태그 표식은 순서대로 유지하세요. 번역을 입력하지 않은 항목에는 원문이 남습니다.</p>
+        <fieldset class="panel" id="language-panel" hidden>
+          <legend>다국어 XML</legend>
+          <label>Source 언어 <select id="source-language"></select></label>
+          <label>Target 언어 <select id="target-language"></select></label>
+          <p>같은 항목에 두 언어가 모두 있는 경우만 표시합니다. 다운로드 시 선택한 Target 언어의 수정 내용을 반영합니다.</p>
+        </fieldset>
+        <p id="edit-hint">태그 표식은 순서대로 유지하세요. 번역을 입력하지 않은 항목에는 원문이 남습니다.</p>
         <table>
           <thead><tr><th scope="col">XML 위치</th><th scope="col">Source</th><th scope="col">Target</th></tr></thead>
           <tbody id="segments"></tbody>

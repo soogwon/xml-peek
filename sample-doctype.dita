@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The external DTD is intentionally unavailable. -->
+<!DOCTYPE topic PUBLIC "-//OASIS//DTD DITA Topic//EN" "https://example.invalid/dita/topic.dtd">
+<topic id="getting-started" xml:lang="en">
+  <title>Getting started</title>
+  <shortdesc>Open the editor and select a file.</shortdesc>
+  <body>
+    <p>Select <b>Open</b> in <ph translate="no">XML Peek</ph>.</p>
+    <p>Keep the command <codeph>xml-peek --help</codeph> unchanged.</p>
+    <p translate="no">Internal use only.</p>
+  </body>
+</topic>

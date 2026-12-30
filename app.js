@@ -2,6 +2,12 @@ const fileInput = document.querySelector('#file');
 const status = document.querySelector('#status');
 const workspace = document.querySelector('#workspace');
 const rulesView = document.querySelector('#rules');
+const rulePanel = document.querySelector('#rule-panel');
+const languagePanel = document.querySelector('#language-panel');
+const sourceLanguage = document.querySelector('#source-language');
+const targetLanguage = document.querySelector('#target-language');
+const editHint = document.querySelector('#edit-hint');
+const defaultEditHint = editHint.textContent;
 const segmentsView = document.querySelector('#segments');
 const downloadButton = document.querySelector('#download');
 const pageSizeInput = document.querySelector('#page-size');
@@ -9,10 +15,21 @@ const previousPage = document.querySelector('#previous-page');
 const nextPage = document.querySelector('#next-page');
 const xmlNamespace = 'http://www.w3.org/XML/1998/namespace';
 const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/';
+const itsNamespace = 'http://www.w3.org/2005/11/its';
+const textAttributes = new Set(['alt', 'aria-label', 'description', 'label', 'placeholder', 'summary', 'title', 'tooltip']);
+const technicalElements = new Set(['code', 'email', 'file', 'filename', 'id', 'key', 'path', 'script', 'style', 'uri', 'url', 'uuid', 'version']);
 
 let activeFile;
 let loadSequence = 0;
 let pageIndex = 0;
+
+for (const selector of [sourceLanguage, targetLanguage]) {
+  selector.addEventListener('change', () => {
+    updateLanguageOptions(selector === sourceLanguage);
+    pageIndex = 0;
+    renderRows();
+  });
+}
 
 const pageSize = () => Number(pageSizeInput.value);
 previousPage.addEventListener('click', () => showPage(pageIndex - 1));
@@ -73,24 +90,71 @@ async function loadFile(file) {
     const buffer = await file.arrayBuffer();
     if (sequence !== loadSequence) return;
     const xmlText = decodeXml(buffer);
-    const documentXml = new DOMParser().parseFromString(xmlText, 'application/xml');
+    const { text, doctype, marker, rootName } = separateDoctype(xmlText);
+    const documentXml = new DOMParser().parseFromString(text, 'application/xml');
     if (documentXml.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror').length) {
-      throw new Error('XML 문법 오류가 있습니다. 태그의 시작과 끝, 속성의 따옴표를 확인하세요.');
+      throw new Error(doctype
+        ? 'DTD 없이 이 DITA 파일을 읽을 수 없습니다. 외부 엔티티 참조나 XML 문법을 확인하세요.'
+        : 'XML 문법 오류가 있습니다. 태그의 시작과 끝, 속성의 따옴표를 확인하세요.');
     }
-    if (documentXml.doctype) throw new Error('DTD가 있는 XML은 이 편집기에서 열 수 없습니다.');
-    activeFile = { name: file.name, documentXml, rules: new Map(), drafts: new Map(), rows: [] };
+
+    const isResx = detectResx(documentXml, file.name);
+    const isDita = !isResx && detectDita(documentXml, file.name);
+    if (doctype && !isDita) throw new Error('DOCTYPE이 있는 파일은 DITA 문서만 열 수 있습니다.');
+    if (doctype && rootName !== documentXml.documentElement.tagName) {
+      throw new Error('DOCTYPE의 요소 이름이 DITA 문서의 루트 요소와 일치하지 않습니다.');
+    }
+    const extension = isResx ? 'resx' : isDita && /\.dita$/i.test(file.name) ? 'dita' : 'xml';
+    activeFile = { name: file.name, documentXml, isResx, isDita, doctype, marker, extension, rules: new Map(), drafts: new Map(), rows: [] };
+    downloadButton.textContent = `번역 ${extension.toUpperCase()} 다운로드`;
     pageIndex = 0;
     collectRules(activeFile);
-    renderRules();
+    const multilingual = Boolean(activeFile.languageGroups);
+    rulePanel.hidden = multilingual;
+    languagePanel.hidden = !multilingual;
+    editHint.textContent = multilingual ? '기존 Target의 태그 표식은 순서대로 유지하세요.' : defaultEditHint;
+    if (multilingual) updateLanguageOptions(true);
+    else renderRules();
     renderRows();
     document.querySelector('#filename').textContent = file.name;
     workspace.querySelector('.file-bar').after(status);
     workspace.hidden = false;
     upload.hidden = true;
-    setStatus(activeFile.rules.size ? '' : '번역 대상으로 선택할 본문이나 속성을 찾지 못했습니다.');
+    if (multilingual) setStatus('언어 속성이 있는 항목을 감지했습니다.');
+    else if (!activeFile.rules.size) setStatus('번역 대상으로 선택할 본문이나 속성을 찾지 못했습니다.');
+    else if (isDita) setStatus(doctype
+      ? '외부 DTD 없이 DITA를 열었습니다. 다운로드 사본에는 원래 DOCTYPE이 유지됩니다.'
+      : 'DITA의 번역 가능한 제목과 문단을 선택했습니다.');
+    else if (isResx) setStatus('RESX 문자열 리소스를 번역 대상으로 선택했습니다.');
+    else if (!activeFile.rows.length) setStatus('자동으로 선택된 항목이 없습니다. 아래에서 번역 대상을 선택하세요.');
   } catch (error) {
     if (sequence === loadSequence) setStatus(error.message, true);
   }
+}
+
+function separateDoctype(xml) {
+  const prolog = xml.match(/^(?:[\t\n\r ]|<!--[\s\S]*?-->|<\?[\s\S]*?\?>)*/)[0];
+  const start = prolog.length;
+  const remainder = xml.slice(start);
+  if (!remainder.startsWith('<!DOCTYPE')) {
+    return { text: xml };
+  }
+
+  // Only a bare declaration or an external PUBLIC/SYSTEM identifier is accepted.
+  const declaration = /^<!DOCTYPE\s+([^\s<>\[\]"']+)(?:\s+(?:SYSTEM\s+(?:"[^"]*"|'[^']*')|PUBLIC\s+(?:"[^"]*"|'[^']*')\s+(?:"[^"]*"|'[^']*')))?\s*>/.exec(remainder);
+  if (!declaration) throw new Error('내부 DTD 선언이 들어 있거나 DOCTYPE 문법이 올바르지 않습니다.');
+
+  // Keep the declaration's position in the prolog without passing it to DOMParser.
+  const [doctype, rootName] = declaration;
+  let markerName = 'xml-peek-doctype';
+  while (xml.includes(`<?${markerName}`)) markerName += '-';
+  const marker = `<?${markerName} preserve?>`;
+  const after = remainder.slice(doctype.length);
+  const remainingProlog = after.match(/^(?:[\t\n\r ]|<!--[\s\S]*?-->|<\?[\s\S]*?\?>)*/)[0];
+  if (after.slice(remainingProlog.length).startsWith('<!DOCTYPE')) {
+    throw new Error('DOCTYPE 선언은 한 번만 사용할 수 있습니다.');
+  }
+  return { text: prolog + marker + after, doctype, marker, rootName };
 }
 
 function decodeXml(buffer) {
@@ -107,17 +171,172 @@ function decodeXml(buffer) {
   }
 }
 
+function androidResourceOf(element) {
+  const root = element.ownerDocument.documentElement;
+  if (root.localName !== 'resources' || root.namespaceURI || element === root) return null;
+  let resource = element;
+  while (resource.parentElement && resource.parentElement !== root) {
+    resource = resource.parentElement;
+  }
+  return resource.parentElement === root && !resource.namespaceURI ? resource : null;
+}
+
+function androidPluralItem(element) {
+  const resource = androidResourceOf(element);
+  return resource?.localName === 'plurals' && element.parentElement === resource &&
+    element.localName === 'item' && !element.namespaceURI ? resource : null;
+}
+
+function translationBlocked(element) {
+  if (androidResourceOf(element)?.getAttribute('translatable') === 'false') return true;
+  for (let node = element; node; node = node.parentElement) {
+    const translate = node.getAttributeNS(itsNamespace, 'translate') ?? node.getAttribute('translate');
+    if (/^(?:no|false|0)$/i.test(translate?.trim() || '') ||
+        (technicalElements.has(node.localName.toLowerCase()) &&
+          (node === element || node.localName.toLowerCase() !== 'file'))) return true;
+  }
+  return false;
+}
+
+function looksLikeText(value) {
+  const text = value.trim();
+  if (/^(?:true|false|null|undefined)$/i.test(text) ||
+      /^(?:[a-z][\w+.-]*:\/\/|mailto:|(?:\.{1,2})?[\\/]|[a-z]:[\\/]|www\.)\S+$/i.test(text) ||
+      /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(text) ||
+      /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(text) ||
+      /^[\p{L}\d]+(?:[_.][\p{L}\d]+)+$/u.test(text)) return false;
+  return /\p{L}/u.test(text.replace(/\$?\{[^{}]+\}|%(?:\d+\$)?[a-z]/gi, ''));
+}
+
+function suggestTranslation(element, attribute) {
+  if (translationBlocked(element)) return false;
+  const value = attribute ? attribute.value : element.textContent;
+  if (androidResourceOf(element) && /^@(?:[\w.]+:)?string\/[\w.]+$/.test(value.trim())) return false;
+  if (attribute) {
+    return !attribute.namespaceURI && textAttributes.has(attribute.localName.toLowerCase()) && looksLikeText(attribute.value);
+  }
+  // A selected body exposes its descendants in the same Target field.
+  if ([...element.getElementsByTagName('*')].some(translationBlocked)) return false;
+  return androidPluralItem(element) ? Boolean(value.trim()) : looksLikeText(value);
+}
+
+function detectResx(documentXml, filename) {
+  const root = documentXml.documentElement;
+  const isResxFilename = /\.resx$/i.test(filename);
+  const isResxRoot = root.localName === 'root' && !root.namespaceURI;
+  if (isResxFilename && !isResxRoot) throw new Error('RESX 파일의 루트 요소는 <root>여야 합니다.');
+  return isResxFilename || (isResxRoot && [...root.children].some(node =>
+    !node.namespaceURI && node.localName === 'resheader' &&
+    node.getAttribute('name') === 'resmimetype' && node.textContent.trim() === 'text/microsoft-resx'
+  ));
+}
+
+function resxStringData(value) {
+  const data = value.parentElement;
+  const root = value.ownerDocument.documentElement;
+  if (value.localName !== 'value' || value.namespaceURI || value.childElementCount || !value.textContent.trim() ||
+      data?.localName !== 'data' || data.namespaceURI || data.parentElement !== root ||
+      !data.getAttribute('name')?.trim() || data.hasAttribute('mimetype')) return null;
+  const type = data.getAttribute('type');
+  return !type || type.split(',')[0].trim() === 'System.String' ? data : null;
+}
+
+const ditaTopics = new Set(['dita', 'topic', 'concept', 'task', 'reference', 'troubleshooting', 'glossentry']);
+const ditaBlocks = new Set(['title', 'shortdesc', 'p', 'li', 'step', 'cmd', 'info', 'entry', 'stentry', 'note', 'dt', 'dd']);
+const ditaCode = new Set(['codeph', 'codeblock', 'apiname', 'filepath', 'systemoutput', 'userinput']);
+
+function detectDita(xml, filename) {
+  const root = xml.documentElement;
+  return /\.dita$/i.test(filename) || (!root.namespaceURI && ditaTopics.has(root.localName));
+}
+
+function ditaBlock(element) {
+  return !element.namespaceURI && ditaBlocks.has(element.localName) &&
+    !translationBlocked(element) && Boolean(element.textContent.trim()) &&
+    ![...element.getElementsByTagName('*')].some(child => !child.namespaceURI && ditaBlocks.has(child.localName));
+}
+
+function lockedDitaNode(node) {
+  return node.nodeType === Node.ELEMENT_NODE &&
+    (translationBlocked(node) || ditaCode.has(node.localName));
+}
+
+function languageOf(element) {
+  const lang = element.getAttributeNS(xmlNamespace, 'lang') ?? element.getAttribute('lang');
+  const code = lang?.trim().toLowerCase();
+  return code && /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/.test(code) ? code : null;
+}
+
+function collectLanguageGroups(file) {
+  const byParent = new Map();
+  file.elements.forEach((element, index) => {
+    const language = languageOf(element);
+    const parent = element.parentElement;
+    if (!parent || !language || translationBlocked(element)) return;
+    if ([...element.getElementsByTagName('*')].some(languageOf)) return;
+    if (!byParent.has(parent)) byParent.set(parent, new Map());
+    const siblings = byParent.get(parent);
+    const name = JSON.stringify([element.namespaceURI, element.localName]);
+    if (!siblings.has(name)) siblings.set(name, { entries: new Map(), duplicate: false });
+    const group = siblings.get(name);
+    if (group.entries.has(language)) group.duplicate = true;
+    group.entries.set(language, {
+      element, index, attribute: null, resourceName: parent.getAttribute('id') || parent.getAttribute('name'),
+    });
+  });
+  const groups = [...byParent.values()].flatMap(siblings => [...siblings.values()])
+    .filter(group => !group.duplicate && group.entries.size > 1)
+    .map(group => group.entries);
+  if (!groups.length) return;
+  file.languageGroups = groups;
+  file.languages = [...new Set(groups.flatMap(group => [...group.keys()]))];
+}
+
+function updateLanguageOptions(sourceChanged) {
+  const languages = activeFile.languages;
+  if (!sourceLanguage.options.length || !languages.includes(sourceLanguage.value) ||
+      sourceLanguage.options.length !== languages.length) {
+    sourceLanguage.replaceChildren(...languages.map(code => new Option(code, code)));
+  }
+  const selectedTarget = targetLanguage.value;
+  if (sourceChanged) {
+    const targets = languages.filter(code => code !== sourceLanguage.value);
+    targetLanguage.replaceChildren(...targets.map(code => new Option(code, code)));
+    if (targets.includes(selectedTarget)) targetLanguage.value = selectedTarget;
+  }
+}
+
 function collectRules(file) {
   file.elements = [...file.documentXml.getElementsByTagName('*')];
+  sourceLanguage.replaceChildren();
+  targetLanguage.replaceChildren();
+  if (!file.isResx && !file.isDita && !androidResourceOf(file.elements[1] || file.elements[0])) {
+    collectLanguageGroups(file);
+    if (file.languageGroups) return;
+  }
   file.elements.forEach((element, index) => {
     const name = [element.namespaceURI, element.localName];
-    const add = (key, label, attribute = null) => {
+    const add = (key, label, attribute = null, resourceName = null) => {
       if (!file.rules.has(key)) file.rules.set(key, { label, entries: [] });
-      file.rules.get(key).entries.push({ index, element, attribute });
+      const selected = file.isResx || file.isDita || suggestTranslation(element, attribute);
+      file.rules.get(key).entries.push({ index, element, attribute, resourceName, selected });
     };
-    if ([...element.childNodes].some(node => isText(node) && node.nodeValue.trim())) {
-      add(JSON.stringify(name), `<${element.tagName}> 본문`);
+    if (file.isDita) {
+      if (ditaBlock(element)) add(JSON.stringify(name), `<${element.tagName}> 본문`);
+      return;
     }
+    if (file.isResx) {
+      const data = resxStringData(element);
+      if (data) add('resx-strings', 'RESX 문자열 값', null, data.getAttribute('name'));
+      return;
+    }
+    // Source and plural forms can be entirely wrapped in an inline element.
+    const plural = androidPluralItem(element);
+    const hasBody = plural || element.localName.toLowerCase() === 'source'
+      ? Boolean(element.textContent.trim())
+      : [...element.childNodes].some(node => isText(node) && node.nodeValue.trim());
+    if (hasBody && plural) add(JSON.stringify([...name, 'plurals']), '<plurals> 복수형 항목');
+    else if (hasBody) add(JSON.stringify(name), `<${element.tagName}> 본문`);
     for (const attribute of element.attributes) {
       if (!attribute.value.trim() || attribute.namespaceURI === xmlnsNamespace || attribute.namespaceURI === xmlNamespace) continue;
       add(JSON.stringify([...name, attribute.namespaceURI, attribute.localName]), `<${element.tagName}> @${attribute.name}`, attribute);
@@ -130,19 +349,40 @@ function renderRules() {
     const label = document.createElement('label');
     const input = document.createElement('input');
     input.type = 'checkbox';
+    const description = document.createTextNode('');
+    const updateLabel = () => {
+      const selected = rule.entries.filter(entry => entry.selected).length;
+      input.checked = selected === rule.entries.length;
+      input.indeterminate = selected > 0 && !input.checked;
+      const count = input.indeterminate ? `${selected}/${rule.entries.length}` : rule.entries.length;
+      description.textContent = ` ${rule.label} (${count})`;
+    };
+    updateLabel();
     input.addEventListener('change', () => {
-      rule.selected = input.checked;
+      for (const entry of rule.entries) entry.selected = input.checked;
+      updateLabel();
       pageIndex = 0;
       renderRows();
     });
-    label.append(input, ` ${rule.label} (${rule.entries.length})`);
+    label.append(input, description);
     return label;
   }));
 }
 
 function renderRows() {
   const file = activeFile;
-  const selected = [...file.rules.values()].filter(rule => rule.selected).flatMap(rule => rule.entries);
+  if (file.languageGroups) {
+    file.rows = file.languageGroups.flatMap(group => {
+      const source = group.get(sourceLanguage.value);
+      const target = group.get(targetLanguage.value);
+      if (!source || !target) return [];
+      target.sourceElement = source.element;
+      return [target];
+    });
+    renderPage();
+    return;
+  }
+  const selected = [...file.rules.values()].flatMap(rule => rule.entries.filter(entry => entry.selected));
   const selectedBodies = new Set(selected.filter(entry => !entry.attribute).map(entry => entry.element));
   file.rows = selected.filter(entry => {
     if (entry.attribute) return true;
@@ -164,31 +404,50 @@ function renderPage() {
   const start = pageIndex * size;
   const end = Math.min(start + size, total);
   segmentsView.replaceChildren(...file.rows.slice(start, end).map((entry, pageOffset) => {
-    entry.content ??= entry.attribute ? { source: entry.attribute.value, tokens: [] } : inlineContent(entry.element);
+    const protectInline = file.isDita ? lockedDitaNode : undefined;
+    entry.content ??= entry.attribute ? { source: entry.attribute.value, tokens: [] } : inlineContent(entry.element, undefined, protectInline);
     const row = document.createElement('tr');
     const location = document.createElement('td');
-    location.textContent = xmlPath(entry.element) + (entry.attribute ? `/@${entry.attribute.name}` : '');
+    const path = xmlPath(entry.element) + (entry.attribute ? `/@${entry.attribute.name}` : '');
+    const plural = !entry.attribute && androidPluralItem(entry.element);
+    const quantity = plural ? entry.element.getAttribute('quantity') : null;
+    const resourceLabel = entry.resourceName || (quantity ? `${plural.getAttribute('name') || '복수형'} · ${quantity}` : '');
+    if (resourceLabel) {
+      const label = document.createElement('strong');
+      label.className = 'plural-label';
+      label.textContent = resourceLabel;
+      location.append(label);
+    }
+    location.append(path);
     const source = document.createElement('td');
-    source.textContent = entry.content.source;
+    source.textContent = entry.sourceElement ? inlineContent(entry.sourceElement).source : entry.content.source;
     const target = document.createElement('td');
+    const parseArguments = file.isResx ? resxFormatArgumentsIn : androidFormatArgumentsIn;
+    const formatArguments = file.isResx ? parseArguments(entry.content.source) : androidFormatSource(entry);
     const input = document.createElement('textarea');
-    input.setAttribute('aria-label', `Target: ${location.textContent}`);
-    input.value = file.drafts.get(entry) || '';
+    input.setAttribute('aria-label', `Target: ${resourceLabel ? resourceLabel + ' · ' : ''}${path}`);
+    input.value = file.drafts.get(entry) ?? (entry.sourceElement ? entry.content.source : '');
     const error = document.createElement('span');
     error.className = 'error';
     error.id = `translation-error-${start + pageOffset}`;
-    input.setAttribute('aria-describedby', error.id);
+    const warning = document.createElement('span');
+    warning.className = 'format-warning';
+    warning.id = `format-warning-${start + pageOffset}`;
+    warning.setAttribute('aria-live', 'polite');
+    input.setAttribute('aria-describedby', `${error.id} ${warning.id}`);
     const validate = () => {
       const valid = validTranslation(input.value, entry.content);
       error.textContent = valid ? '' : 'Source에 표시된 태그 표식을 빠짐없이 같은 순서로 입력하세요.';
       input.setAttribute('aria-invalid', String(!valid));
+      warning.textContent = formatArgumentWarning(formatArguments, input.value, parseArguments);
+      row.classList.toggle('has-format-warning', Boolean(warning.textContent));
     };
     input.addEventListener('input', () => {
       file.drafts.set(entry, input.value);
       validate();
     });
     validate();
-    target.append(input, error);
+    target.append(input, error, warning);
     row.append(location, source, target);
     return row;
   }));
@@ -215,7 +474,7 @@ function isText(node) {
   return node.nodeType === Node.TEXT_NODE || node.nodeType === Node.CDATA_SECTION_NODE;
 }
 
-function inlineContent(element, prefix) {
+function inlineContent(element, prefix, protectInline = () => false) {
   if (!prefix) {
     prefix = '⟦';
     while (element.textContent.includes(prefix)) prefix += '⟦';
@@ -234,7 +493,7 @@ function inlineContent(element, prefix) {
         parts.push(node.nodeValue);
       } else {
         const id = ++number;
-        if (node.nodeType === Node.ELEMENT_NODE && node.hasChildNodes()) {
+        if (node.nodeType === Node.ELEMENT_NODE && node.hasChildNodes() && !protectInline(node)) {
           add(id, 'open', node);
           visit(node);
           add(id, 'close', node);
@@ -259,12 +518,69 @@ function validTranslation(value, content) {
     markers.every((marker, index) => marker === content.tokens[index].marker);
 }
 
-function replaceBody(element, value, prefix) {
+function androidFormatSource({ element, attribute, content }) {
+  const resource = androidResourceOf(element);
+  if (attribute || !resource || element.namespaceURI ||
+      (element !== resource && element.parentElement !== resource) ||
+      element.getAttribute('formatted') === 'false' || resource.getAttribute('formatted') === 'false') return [];
+  const isString = element === resource && (element.localName === 'string' ||
+    (element.localName === 'item' && element.getAttribute('type') === 'string'));
+  const isStringItem = element.localName === 'item' && ['plurals', 'string-array'].includes(resource.localName);
+  return isString || isStringItem ? androidFormatArgumentsIn(content.source) : [];
+}
+
+function androidFormatArgumentsIn(text) {
+  const argumentsFound = [];
+  let ordinaryIndex = 0;
+  let previousIndex;
+  const specifier = /%(?:([1-9]\d*)\$)?([-#+ 0,(<]*)(?:\d+)?(?:\.\d+)?([tT][a-zA-Z]|[bBhHsScCdoxXeEfgGaA%n])/g;
+  for (const [token, explicitIndex, flags, conversion] of text.matchAll(specifier)) {
+    if (conversion === '%' || conversion === 'n') continue;
+    const index = flags.includes('<') ? previousIndex : explicitIndex || String(++ordinaryIndex);
+    previousIndex = index;
+    const type = conversion.length === 2 ? `t${conversion[1]}` : conversion.toLowerCase();
+    argumentsFound.push({ index, type, token });
+  }
+  return argumentsFound;
+}
+
+function resxFormatArgumentsIn(text) {
+  // An escaped opening brace is consumed before looking for a numbered argument.
+  const items = text.matchAll(/\{\{|\}\}|\{(\d+)\s*(?:,\s*[+-]?\d+\s*)?(?::[^{}]*)?\}/g);
+  return [...items].flatMap(([token, index]) =>
+    index === undefined ? [] : [{ index: Number(index), token }]
+  );
+}
+
+function formatArgumentWarning(expected, target, parseArguments) {
+  if (!expected.length || !target.trim()) return '';
+  const remaining = parseArguments(target);
+  const missing = expected.filter(argument => {
+    const index = remaining.findIndex(candidate => candidate.index === argument.index && candidate.type === argument.type);
+    if (index === -1) return true;
+    remaining.splice(index, 1);
+    return false;
+  });
+  const warnings = [];
+  for (const argument of missing) {
+    const replacement = remaining.findIndex(candidate => candidate.index === argument.index);
+    if (replacement === -1) {
+      warnings.push(`누락 ${argument.token}`);
+    } else {
+      warnings.push(`타입 변경 ${argument.token} → ${remaining[replacement].token}`);
+      remaining.splice(replacement, 1);
+    }
+  }
+  for (const argument of remaining) warnings.push(`추가 ${argument.token}`);
+  return warnings.length ? `서식 인자 확인: ${warnings.join(', ')}` : '';
+}
+
+function replaceBody(element, value, prefix, protectInline) {
   if (!prefix) {
     element.textContent = value;
     return;
   }
-  const { tokens } = inlineContent(element, prefix);
+  const { tokens } = inlineContent(element, prefix, protectInline);
   const parts = value.split(markerPattern(prefix));
   element.replaceChildren();
   const stack = [element];
@@ -308,22 +624,24 @@ downloadButton.addEventListener('click', () => {
     if (entry.attribute) {
       element.setAttributeNS(entry.attribute.namespaceURI, entry.attribute.name, value);
     } else {
-      replaceBody(element, value, entry.content.tokens.length ? entry.content.prefix : null);
+      replaceBody(element, value, entry.content.tokens.length ? entry.content.prefix : null,
+        file.isDita ? lockedDitaNode : undefined);
     }
   }
-  const content = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(edited);
-  const verified = new DOMParser().parseFromString(content, 'application/xml');
+  const serialized = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(edited);
+  const verified = new DOMParser().parseFromString(serialized, 'application/xml');
   if (verified.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror').length) {
     setStatus('수정한 내용에 XML에서 사용할 수 없는 문자가 있습니다.', true);
     return;
   }
+  const content = file.doctype ? serialized.replace(file.marker, () => file.doctype) : serialized;
   const url = URL.createObjectURL(new Blob([content], { type: 'application/xml;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
-  link.download = file.name.replace(/(?:\.xml)?$/i, '-translated.xml');
+  link.download = `${file.name.replace(/\.(?:xml|resx|dita)$/i, '')}-translated.${file.extension}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus('번역 XML 사본을 다운로드했습니다.');
+  setStatus(`번역 ${file.extension.toUpperCase()} 사본을 다운로드했습니다.`);
 });
 
 function setStatus(message, error = false) {

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+  <string name="open">Open settings</string>
+  <string name="product_name" translatable="false">Example Sync</string>
+  <plurals name="file_count">
+    <item quantity="one"><b>%1$d file</b> ready</item>
+    <item quantity="other">%1$d files ready</item>
+  </plurals>
+  <plurals name="internal_count" translatable="false">
+    <item quantity="one">One internal record</item>
+    <item quantity="other">Several internal records</item>
+  </plurals>
+</resources>
