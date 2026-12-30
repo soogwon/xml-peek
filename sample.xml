@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<messages xml:lang="en">
+  <message id="welcome" tooltip="Open the welcome screen">Welcome, <b>{name}</b>!</message>
+  <message id="settings" tooltip="Open preferences">Review your <b>settings</b>.</message>
+  <message id="exit">Close the application.</message>
+</messages>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>XML Peek · XML 번역 편집기</title>
+    <link rel="icon" type="image/png" href="./xml-peek.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <h1><img src="./xml-peek.png" width="48" height="48" alt="" /> XML Peek</h1>
+      <p>번역할 요소와 속성을 고르고, 원래 XML 구조를 유지한 사본을 다운로드하세요. 파일은 브라우저에서 처리됩니다.</p>
+      <section class="panel">
+        <label for="file">XML 파일 열기</label>
+        <input id="file" type="file" accept=".xml,application/xml,text/xml" />
+        <a href="./sample.xml" download>샘플 다운로드</a>
+      </section>
+      <p id="status" role="status"></p>
+      <section id="workspace" hidden>
+        <fieldset class="panel">
+          <legend>번역 대상</legend>
+          <p>상위 요소의 본문을 선택하면 그 안의 텍스트와 태그를 한 행에서 편집합니다. 속성은 개별 행으로 표시합니다.</p>
+          <div id="rules"></div>
+        </fieldset>
+        <div class="toolbar">
+          <p id="count"></p>
+          <button id="download" type="button">번역 XML 다운로드</button>
+        </div>
+        <p>태그 표식은 순서대로 유지하세요. 번역을 입력하지 않은 항목에는 원문이 남습니다.</p>
+        <table>
+          <thead><tr><th scope="col">XML 위치</th><th scope="col">Source</th><th scope="col">Target</th></tr></thead>
+          <tbody id="segments"></tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>
