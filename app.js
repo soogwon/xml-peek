@@ -4,18 +4,71 @@ const workspace = document.querySelector('#workspace');
 const rulesView = document.querySelector('#rules');
 const segmentsView = document.querySelector('#segments');
 const downloadButton = document.querySelector('#download');
+const pageSizeInput = document.querySelector('#page-size');
+const previousPage = document.querySelector('#previous-page');
+const nextPage = document.querySelector('#next-page');
 const xmlNamespace = 'http://www.w3.org/XML/1998/namespace';
 const xmlnsNamespace = 'http://www.w3.org/2000/xmlns/';
 
 let activeFile;
 let loadSequence = 0;
+let pageIndex = 0;
 
-fileInput.addEventListener('change', async () => {
-  const file = fileInput.files[0];
+const pageSize = () => Number(pageSizeInput.value);
+previousPage.addEventListener('click', () => showPage(pageIndex - 1));
+nextPage.addEventListener('click', () => showPage(pageIndex + 1));
+pageSizeInput.addEventListener('change', () => showPage(0));
+
+function showPage(index) {
+  pageIndex = index;
+  renderPage();
+  segmentsView.closest('table').scrollIntoView({ block: 'start' });
+}
+
+const upload = document.querySelector('#upload');
+const dropZone = document.querySelector('#drop-zone');
+
+document.querySelector('#home-link').addEventListener('click', event => {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  loadSequence++;
+  fileInput.value = '';
+  showUpload();
+  window.scrollTo(0, 0);
+});
+
+function showUpload() {
+  activeFile = null;
+  pageIndex = 0;
+  workspace.hidden = true;
+  upload.hidden = false;
+  rulesView.replaceChildren();
+  segmentsView.replaceChildren();
+  upload.append(status);
+  setStatus('');
+}
+document.querySelector('#open-another').addEventListener('click', () => fileInput.click());
+
+fileInput.addEventListener('change', () => {
+  loadFile(fileInput.files[0]);
+  fileInput.value = '';
+});
+dropZone.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  dropZone.classList.add('dragging');
+});
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+dropZone.addEventListener('drop', event => {
+  event.preventDefault();
+  dropZone.classList.remove('dragging');
+  loadFile(event.dataTransfer.files[0]);
+});
+
+async function loadFile(file) {
   if (!file) return;
   const sequence = ++loadSequence;
-  workspace.hidden = true;
-  activeFile = null;
+  showUpload();
   try {
     const buffer = await file.arrayBuffer();
     if (sequence !== loadSequence) return;
@@ -26,15 +79,19 @@ fileInput.addEventListener('change', async () => {
     }
     if (documentXml.doctype) throw new Error('DTD가 있는 XML은 이 편집기에서 열 수 없습니다.');
     activeFile = { name: file.name, documentXml, rules: new Map(), drafts: new Map(), rows: [] };
+    pageIndex = 0;
     collectRules(activeFile);
     renderRules();
     renderRows();
+    document.querySelector('#filename').textContent = file.name;
+    workspace.querySelector('.file-bar').after(status);
     workspace.hidden = false;
-    setStatus(activeFile.rules.size ? file.name : '번역 대상으로 선택할 본문이나 속성을 찾지 못했습니다.');
+    upload.hidden = true;
+    setStatus(activeFile.rules.size ? '' : '번역 대상으로 선택할 본문이나 속성을 찾지 못했습니다.');
   } catch (error) {
     if (sequence === loadSequence) setStatus(error.message, true);
   }
-});
+}
 
 function decodeXml(buffer) {
   const bytes = new Uint8Array(buffer);
@@ -75,6 +132,7 @@ function renderRules() {
     input.type = 'checkbox';
     input.addEventListener('change', () => {
       rule.selected = input.checked;
+      pageIndex = 0;
       renderRows();
     });
     label.append(input, ` ${rule.label} (${rule.entries.length})`);
@@ -94,7 +152,18 @@ function renderRows() {
     return true;
   }).sort((a, b) => a.index - b.index);
 
-  segmentsView.replaceChildren(...file.rows.map(entry => {
+  renderPage();
+}
+
+function renderPage() {
+  const file = activeFile;
+  const size = pageSize();
+  const total = file.rows.length;
+  const pageCount = Math.ceil(total / size);
+  pageIndex = Math.min(Math.max(0, pageIndex), Math.max(0, pageCount - 1));
+  const start = pageIndex * size;
+  const end = Math.min(start + size, total);
+  segmentsView.replaceChildren(...file.rows.slice(start, end).map((entry, pageOffset) => {
     entry.content ??= entry.attribute ? { source: entry.attribute.value, tokens: [] } : inlineContent(entry.element);
     const row = document.createElement('tr');
     const location = document.createElement('td');
@@ -107,7 +176,7 @@ function renderRows() {
     input.value = file.drafts.get(entry) || '';
     const error = document.createElement('span');
     error.className = 'error';
-    error.id = `translation-error-${file.elements.length + file.rows.indexOf(entry)}`;
+    error.id = `translation-error-${start + pageOffset}`;
     input.setAttribute('aria-describedby', error.id);
     const validate = () => {
       const valid = validTranslation(input.value, entry.content);
@@ -123,7 +192,10 @@ function renderRows() {
     row.append(location, source, target);
     return row;
   }));
-  document.querySelector('#count').textContent = `${file.rows.length}개 번역 항목`;
+  document.querySelector('#count').textContent = total ? `${start + 1}–${end} / 전체 ${total}개` : '번역 항목 0개';
+  document.querySelector('#page-number').textContent = pageCount ? `${pageIndex + 1} / ${pageCount} 페이지` : '0 / 0 페이지';
+  previousPage.disabled = pageIndex === 0;
+  nextPage.disabled = pageIndex + 1 >= pageCount;
   downloadButton.disabled = !file.rows.length;
 }
 
@@ -217,9 +289,13 @@ function replaceBody(element, value, prefix) {
 
 downloadButton.addEventListener('click', () => {
   const file = activeFile;
-  const invalidIndex = file.rows.findIndex(entry => !validTranslation(file.drafts.get(entry), entry.content));
+  const invalidIndex = file.rows.findIndex(entry => {
+    const value = file.drafts.get(entry);
+    return value && !validTranslation(value, entry.content);
+  });
   if (invalidIndex !== -1) {
-    segmentsView.rows[invalidIndex].querySelector('textarea').focus();
+    showPage(Math.floor(invalidIndex / pageSize()));
+    segmentsView.rows[invalidIndex % pageSize()].querySelector('textarea').focus();
     setStatus('태그 표식을 확인한 뒤 다시 다운로드하세요.', true);
     return;
   }

@@ -9,31 +9,62 @@
     <script src="./app.js" defer></script>
   </head>
   <body>
+    <header class="site-header">
+      <a class="brand" id="home-link" href="./index.html" aria-label="XML Peek 홈">
+        <img src="./xml-peek.png" width="32" height="32" alt="" />
+        <span>XML Peek</span>
+      </a>
+      <a class="header-note" href="./sample.xml" download>샘플 다운로드</a>
+    </header>
     <main>
-      <h1><img src="./xml-peek.png" width="48" height="48" alt="" /> XML Peek</h1>
-      <p>번역할 요소와 속성을 고르고, 원래 XML 구조를 유지한 사본을 다운로드하세요. 파일은 브라우저에서 처리됩니다.</p>
-      <section class="panel">
-        <label for="file">XML 파일 열기</label>
-        <input id="file" type="file" accept=".xml,application/xml,text/xml" />
-        <a href="./sample.xml" download>샘플 다운로드</a>
+      <section class="hero" id="upload">
+        <div class="eyebrow">LOCAL XML TRANSLATION EDITOR</div>
+        <h1>XML 번역을<br /><em>한눈에.</em></h1>
+        <p class="hero-copy">파일은 서버에 업로드되지 않으며, 브라우저 안에서만 처리됩니다.</p>
+        <label class="drop-zone" id="drop-zone" for="file">
+          <input id="file" type="file" accept=".xml,application/xml,text/xml" />
+          <span class="upload-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 15v4h14v-4" /></svg>
+          </span>
+          <strong>XML 파일을 놓아주세요</strong>
+          <span>또는 클릭하여 파일 선택</span>
+          <small>.xml</small>
+        </label>
+        <p id="status" role="status"></p>
       </section>
-      <p id="status" role="status"></p>
-      <section id="workspace" hidden>
+      <section id="workspace" class="workspace" hidden>
+        <div class="file-bar">
+          <h2 id="filename"></h2>
+          <button id="open-another" type="button">다른 파일 열기</button>
+        </div>
         <fieldset class="panel">
           <legend>번역 대상</legend>
           <p>상위 요소의 본문을 선택하면 그 안의 텍스트와 태그를 한 행에서 편집합니다. 속성은 개별 행으로 표시합니다.</p>
           <div id="rules"></div>
         </fieldset>
-        <div class="toolbar">
-          <p id="count"></p>
-          <button id="download" type="button">번역 XML 다운로드</button>
-        </div>
         <p>태그 표식은 순서대로 유지하세요. 번역을 입력하지 않은 항목에는 원문이 남습니다.</p>
         <table>
           <thead><tr><th scope="col">XML 위치</th><th scope="col">Source</th><th scope="col">Target</th></tr></thead>
           <tbody id="segments"></tbody>
         </table>
+        <div class="toolbar">
+          <p id="count" aria-live="polite"></p>
+          <nav class="pagination" aria-label="번역 표 페이지">
+            <label for="page-size">페이지당</label>
+            <select id="page-size">
+              <option value="10">10개</option>
+              <option value="25" selected>25개</option>
+              <option value="50">50개</option>
+              <option value="100">100개</option>
+            </select>
+            <button id="previous-page" type="button">이전</button>
+            <span id="page-number" aria-live="polite"></span>
+            <button id="next-page" type="button">다음</button>
+          </nav>
+          <button id="download" type="button">번역 XML 다운로드</button>
+        </div>
       </section>
     </main>
+    <footer><a href="https://github.com/soogwon/xml-peek" target="_blank" rel="noopener">© 2026 XML Peek</a></footer>
   </body>
 </html>
