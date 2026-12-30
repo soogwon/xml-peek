@@ -91,3 +91,38 @@ footer a { color: inherit; }
   .drop-zone { min-height: 220px; padding: 26px 18px; }
   th, td { padding: 8px; }
 }
+
+html:lang(ko) [data-copy="en"], html:lang(en) [data-copy="ko"] { display: none; }
+.site-header { gap: 20px; }
+.site-header .brand { margin-right: auto; }
+.ui-languages {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--surface);
+}
+.ui-languages button {
+  background: transparent;
+  color: var(--muted);
+  border: 0;
+  border-radius: 18px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ui-languages button:hover { background: var(--accent-soft); }
+.ui-languages [aria-pressed="true"], .ui-languages [aria-pressed="true"]:hover {
+  background: var(--accent);
+  color: white;
+}
+.ui-languages button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+html:lang(en) .hero h1 { font-size: clamp(32px, 10.5vw, 98px); line-height: 1; }
+@media (max-width: 660px) {
+  .site-header { height: auto; min-height: 64px; padding-block: 12px; gap: 10px; flex-wrap: wrap; }
+  .brand-formats { display: none; }
+  .header-note { order: 3; width: 100%; text-align: center; }
+  .ui-languages button { padding-inline: 9px; }
+}

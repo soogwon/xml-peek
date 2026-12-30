@@ -7,6 +7,7 @@
     <title>XML Peek — XML·RESX·DITA 번역 편집기</title>
     <link rel="icon" type="image/png" href="./xml-peek.png" />
     <link rel="stylesheet" href="./styles.css" />
+    <script src="./i18n.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -16,6 +17,10 @@
         <span>XML Peek <small class="brand-formats">- xml, resx, dita</small></span>
       </a>
       <a class="header-note" href="./formats.html" target="_blank" rel="noopener" aria-label="지원 파일 형식 안내 (새 탭)">지원 파일 형식</a>
+      <div class="ui-languages" role="group" aria-label="Language / 언어">
+        <button type="button" lang="ko" data-locale="ko" aria-pressed="true">한국어</button>
+        <button type="button" lang="en" data-locale="en" aria-pressed="false">English</button>
+      </div>
     </header>
     <main>
       <section class="hero" id="upload">
@@ -51,6 +56,7 @@
           <p>같은 항목에 두 언어가 모두 있는 경우만 표시합니다. 다운로드 시 선택한 Target 언어의 수정 내용을 반영합니다.</p>
         </fieldset>
         <p id="edit-hint">태그 표식은 순서대로 유지하세요. 번역을 입력하지 않은 항목에는 원문이 남습니다.</p>
+        <p id="multilingual-hint" hidden>기존 Target의 태그 표식은 순서대로 유지하세요.</p>
         <table>
           <thead><tr><th scope="col">XML 위치</th><th scope="col">Source</th><th scope="col">Target</th></tr></thead>
           <tbody id="segments"></tbody>

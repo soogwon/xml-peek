@@ -7,7 +7,7 @@ const languagePanel = document.querySelector('#language-panel');
 const sourceLanguage = document.querySelector('#source-language');
 const targetLanguage = document.querySelector('#target-language');
 const editHint = document.querySelector('#edit-hint');
-const defaultEditHint = editHint.textContent;
+const multilingualHint = document.querySelector('#multilingual-hint');
 const segmentsView = document.querySelector('#segments');
 const downloadButton = document.querySelector('#download');
 const pageSizeInput = document.querySelector('#page-size');
@@ -82,6 +82,14 @@ dropZone.addEventListener('drop', event => {
   loadFile(event.dataTransfer.files[0]);
 });
 
+// Browsers use different namespaces for the parser's error element.
+const parserErrorNamespace = new DOMParser().parseFromString('<invalid>', 'application/xml')
+  .getElementsByTagNameNS('*', 'parsererror')[0]?.namespaceURI;
+
+function hasXmlError(doc) {
+  return doc.getElementsByTagNameNS(parserErrorNamespace ?? '*', 'parsererror').length > 0;
+}
+
 async function loadFile(file) {
   if (!file) return;
   const sequence = ++loadSequence;
@@ -92,7 +100,7 @@ async function loadFile(file) {
     const xmlText = decodeXml(buffer);
     const { text, doctype, marker, rootName } = separateDoctype(xmlText);
     const documentXml = new DOMParser().parseFromString(text, 'application/xml');
-    if (documentXml.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror').length) {
+    if (hasXmlError(documentXml)) {
       throw new Error(doctype
         ? 'DTD 없이 이 DITA 파일을 읽을 수 없습니다. 외부 엔티티 참조나 XML 문법을 확인하세요.'
         : 'XML 문법 오류가 있습니다. 태그의 시작과 끝, 속성의 따옴표를 확인하세요.');
@@ -106,13 +114,14 @@ async function loadFile(file) {
     }
     const extension = isResx ? 'resx' : isDita && /\.dita$/i.test(file.name) ? 'dita' : 'xml';
     activeFile = { name: file.name, documentXml, isResx, isDita, doctype, marker, extension, rules: new Map(), drafts: new Map(), rows: [] };
-    downloadButton.textContent = `번역 ${extension.toUpperCase()} 다운로드`;
+    updateDownloadLabel();
     pageIndex = 0;
     collectRules(activeFile);
     const multilingual = Boolean(activeFile.languageGroups);
     rulePanel.hidden = multilingual;
     languagePanel.hidden = !multilingual;
-    editHint.textContent = multilingual ? '기존 Target의 태그 표식은 순서대로 유지하세요.' : defaultEditHint;
+    editHint.hidden = multilingual;
+    multilingualHint.hidden = !multilingual;
     if (multilingual) updateLanguageOptions(true);
     else renderRules();
     renderRows();
@@ -322,7 +331,7 @@ function collectRules(file) {
       file.rules.get(key).entries.push({ index, element, attribute, resourceName, selected });
     };
     if (file.isDita) {
-      if (ditaBlock(element)) add(JSON.stringify(name), `<${element.tagName}> 본문`);
+      if (ditaBlock(element)) add(JSON.stringify(name), () => uiText(`<${element.tagName}> 본문`, `<${element.tagName}> text`));
       return;
     }
     if (file.isResx) {
@@ -336,7 +345,7 @@ function collectRules(file) {
       ? Boolean(element.textContent.trim())
       : [...element.childNodes].some(node => isText(node) && node.nodeValue.trim());
     if (hasBody && plural) add(JSON.stringify([...name, 'plurals']), '<plurals> 복수형 항목');
-    else if (hasBody) add(JSON.stringify(name), `<${element.tagName}> 본문`);
+    else if (hasBody) add(JSON.stringify(name), () => uiText(`<${element.tagName}> 본문`, `<${element.tagName}> text`));
     for (const attribute of element.attributes) {
       if (!attribute.value.trim() || attribute.namespaceURI === xmlnsNamespace || attribute.namespaceURI === xmlNamespace) continue;
       add(JSON.stringify([...name, attribute.namespaceURI, attribute.localName]), `<${element.tagName}> @${attribute.name}`, attribute);
@@ -355,7 +364,7 @@ function renderRules() {
       input.checked = selected === rule.entries.length;
       input.indeterminate = selected > 0 && !input.checked;
       const count = input.indeterminate ? `${selected}/${rule.entries.length}` : rule.entries.length;
-      description.textContent = ` ${rule.label} (${count})`;
+      description.textContent = ` ${typeof rule.label === 'function' ? rule.label() : uiText(rule.label)} (${count})`;
     };
     updateLabel();
     input.addEventListener('change', () => {
@@ -411,7 +420,7 @@ function renderPage() {
     const path = xmlPath(entry.element) + (entry.attribute ? `/@${entry.attribute.name}` : '');
     const plural = !entry.attribute && androidPluralItem(entry.element);
     const quantity = plural ? entry.element.getAttribute('quantity') : null;
-    const resourceLabel = entry.resourceName || (quantity ? `${plural.getAttribute('name') || '복수형'} · ${quantity}` : '');
+    const resourceLabel = entry.resourceName || (quantity ? `${plural.getAttribute('name') || uiText('복수형')} · ${quantity}` : '');
     if (resourceLabel) {
       const label = document.createElement('strong');
       label.className = 'plural-label';
@@ -437,7 +446,7 @@ function renderPage() {
     input.setAttribute('aria-describedby', `${error.id} ${warning.id}`);
     const validate = () => {
       const valid = validTranslation(input.value, entry.content);
-      error.textContent = valid ? '' : 'Source에 표시된 태그 표식을 빠짐없이 같은 순서로 입력하세요.';
+      error.textContent = valid ? '' : uiText('Source에 표시된 태그 표식을 빠짐없이 같은 순서로 입력하세요.');
       input.setAttribute('aria-invalid', String(!valid));
       warning.textContent = formatArgumentWarning(formatArguments, input.value, parseArguments);
       row.classList.toggle('has-format-warning', Boolean(warning.textContent));
@@ -451,8 +460,8 @@ function renderPage() {
     row.append(location, source, target);
     return row;
   }));
-  document.querySelector('#count').textContent = total ? `${start + 1}–${end} / 전체 ${total}개` : '번역 항목 0개';
-  document.querySelector('#page-number').textContent = pageCount ? `${pageIndex + 1} / ${pageCount} 페이지` : '0 / 0 페이지';
+  document.querySelector('#count').textContent = total ? uiText(`${start + 1}–${end} / 전체 ${total}개`, `${start + 1}–${end} of ${total}`) : uiText('번역 항목 0개');
+  document.querySelector('#page-number').textContent = pageCount ? uiText(`${pageIndex + 1} / ${pageCount} 페이지`, `Page ${pageIndex + 1} of ${pageCount}`) : uiText('0 / 0 페이지');
   previousPage.disabled = pageIndex === 0;
   nextPage.disabled = pageIndex + 1 >= pageCount;
   downloadButton.disabled = !file.rows.length;
@@ -565,14 +574,14 @@ function formatArgumentWarning(expected, target, parseArguments) {
   for (const argument of missing) {
     const replacement = remaining.findIndex(candidate => candidate.index === argument.index);
     if (replacement === -1) {
-      warnings.push(`누락 ${argument.token}`);
+      warnings.push(uiText(`누락 ${argument.token}`, `Missing ${argument.token}`));
     } else {
-      warnings.push(`타입 변경 ${argument.token} → ${remaining[replacement].token}`);
+      warnings.push(uiText(`타입 변경 ${argument.token} → ${remaining[replacement].token}`, `Type changed from ${argument.token} to ${remaining[replacement].token}`));
       remaining.splice(replacement, 1);
     }
   }
-  for (const argument of remaining) warnings.push(`추가 ${argument.token}`);
-  return warnings.length ? `서식 인자 확인: ${warnings.join(', ')}` : '';
+  for (const argument of remaining) warnings.push(uiText(`추가 ${argument.token}`, `Extra ${argument.token}`));
+  return warnings.length ? uiText(`서식 인자 확인: ${warnings.join(', ')}`, `Check format arguments: ${warnings.join(', ')}`) : '';
 }
 
 function replaceBody(element, value, prefix, protectInline) {
@@ -630,7 +639,7 @@ downloadButton.addEventListener('click', () => {
   }
   const serialized = '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(edited);
   const verified = new DOMParser().parseFromString(serialized, 'application/xml');
-  if (verified.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror').length) {
+  if (hasXmlError(verified)) {
     setStatus('수정한 내용에 XML에서 사용할 수 없는 문자가 있습니다.', true);
     return;
   }
@@ -641,10 +650,30 @@ downloadButton.addEventListener('click', () => {
   link.download = `${file.name.replace(/\.(?:xml|resx|dita)$/i, '')}-translated.${file.extension}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus(`번역 ${file.extension.toUpperCase()} 사본을 다운로드했습니다.`);
+  const type = file.extension.toUpperCase();
+  setStatus(`번역 ${type} 사본을 다운로드했습니다.`, false, `Downloaded the translated ${type} copy.`);
 });
 
-function setStatus(message, error = false) {
-  status.textContent = message;
+let statusMessage = '';
+let statusEnglish;
+
+function setStatus(message, error = false, english) {
+  statusMessage = message;
+  statusEnglish = english;
+  status.textContent = uiText(message, english);
   status.classList.toggle('error', error);
 }
+
+function updateDownloadLabel() {
+  const type = activeFile.extension.toUpperCase();
+  downloadButton.textContent = uiText(`번역 ${type} 다운로드`, `Download translated ${type}`);
+}
+
+document.addEventListener('localechange', () => {
+  status.textContent = uiText(statusMessage, statusEnglish);
+  if (!activeFile) return;
+  updateDownloadLabel();
+  if (!activeFile.languageGroups) renderRules();
+  // Read the existing rows and drafts without changing XML language choices.
+  renderPage();
+});
