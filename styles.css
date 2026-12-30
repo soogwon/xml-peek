@@ -126,3 +126,13 @@ html:lang(en) .hero h1 { font-size: clamp(32px, 10.5vw, 98px); line-height: 1; }
   .header-note { order: 3; width: 100%; text-align: center; }
   .ui-languages button { padding-inline: 9px; }
 }
+
+.usage-note, #saveNote {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+.usage-note { margin: 16px auto 0; }
+#saveNote { margin: 16px 0; }
+html:lang(ko) .usage-note, html:lang(ko) #saveNote { word-break: keep-all; }

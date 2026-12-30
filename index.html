@@ -26,7 +26,7 @@
       <section class="hero" id="upload">
         <div class="eyebrow">LOCAL XML TRANSLATION EDITOR</div>
         <h1>XML 번역을<br /><em>한눈에.</em></h1>
-        <p class="hero-copy">파일은 서버에 업로드되지 않으며, 브라우저 안에서만 처리됩니다.</p>
+        <p class="hero-copy">XML Peek은 무료입니다. 파일은 서버에 업로드되지 않고 브라우저에서만 처리됩니다.</p>
         <label class="drop-zone" id="drop-zone" for="file">
           <input id="file" type="file" accept=".xml,.resx,.dita,application/xml,text/xml" />
           <span class="upload-icon" aria-hidden="true">
@@ -36,6 +36,7 @@
           <span>또는 클릭하여 파일 선택</span>
           <small>.xml, .resx, .dita</small>
         </label>
+        <p class="usage-note">원본을 보관하고 다운로드한 사본은 사용 전에 확인하세요.<br />관련 법령이 허용하는 범위에서 개발자는 다운로드한 파일의 사용으로 발생한 손해에 대해 책임을 지지 않습니다.</p>
         <p id="status" role="status"></p>
       </section>
       <section id="workspace" class="workspace" hidden>
@@ -61,6 +62,7 @@
           <thead><tr><th scope="col">XML 위치</th><th scope="col">Source</th><th scope="col">Target</th></tr></thead>
           <tbody id="segments"></tbody>
         </table>
+        <p id="saveNote">변경 내용은 이 탭에만 임시로 저장됩니다. 닫거나 새로고침하기 전에 사본을 다운로드하세요.<br />XML Peek은 무료입니다. 관련 법령이 허용하는 범위에서 개발자는 다운로드한 파일의 사용으로 발생한 손해에 대해 책임을 지지 않습니다.</p>
         <div class="toolbar">
           <p id="count" aria-live="polite"></p>
           <nav class="pagination" aria-label="번역 표 페이지">
@@ -75,7 +77,7 @@
             <span id="page-number" aria-live="polite"></span>
             <button id="next-page" type="button">다음</button>
           </nav>
-          <button id="download" type="button">번역 XML 다운로드</button>
+          <button id="download" aria-describedby="saveNote" type="button">번역 XML 다운로드</button>
         </div>
       </section>
     </main>
