@@ -1,5 +1,6 @@
 // Interface strings only. XML content is never translated.
 const englishUI = {
+  "XML 번역 편집기": "XML Editor",
   "일반 XML, Android strings.xml, RESX, 다국어 XML, DITA에서 번역할 요소와 속성을 골라 편집하고, 원래 구조를 유지한 사본을 다운로드하세요. 파일은 브라우저 안에서만 처리됩니다.": "Select and translate elements and attributes in XML, Android strings.xml, RESX, multilingual XML and DITA. Download a copy with the original structure. Files stay in your browser.",
   "XML Peek — XML·RESX·DITA 번역 편집기": "XML Peek — Translation editor for XML, RESX and DITA",
   "XML Peek 홈, 지원 형식 XML, RESX, DITA": "XML Peek home, supports XML, RESX and DITA",

@@ -6,15 +6,18 @@
     <meta name="description" content="일반 XML, Android strings.xml, RESX, 다국어 XML, DITA에서 번역할 요소와 속성을 골라 편집하고, 원래 구조를 유지한 사본을 다운로드하세요. 파일은 브라우저 안에서만 처리됩니다." />
     <title>XML Peek — XML·RESX·DITA 번역 편집기</title>
     <link rel="icon" type="image/png" href="./xml-peek.png" />
-    <link rel="stylesheet" href="./styles.css" />
-    <script src="./i18n.js" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=2" />
+    <script src="./i18n.js?v=2" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
     <header class="site-header">
       <a class="brand" id="home-link" href="./index.html" aria-label="XML Peek 홈, 지원 형식 XML, RESX, DITA">
         <img src="./xml-peek.png" width="32" height="32" alt="" />
-        <span>XML Peek <small class="brand-formats">- xml, resx, dita</small></span>
+        <span class="brand-copy">
+          <span>XML Peek</span>
+          <small>- <span id="brand-subtitle">XML 번역 편집기</span></small>
+        </span>
       </a>
       <a class="header-note" href="./formats.html" target="_blank" rel="noopener" aria-label="지원 파일 형식 안내 (새 탭)">지원 파일 형식</a>
       <div class="ui-languages" role="group" aria-label="Language / 언어">
